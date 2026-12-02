@@ -1,0 +1,251 @@
+// The shift: ten words off the line, three of them clean, three misprints and the
+// edition is recalled. Pure state, no DOM: the renderer paints what is here, and
+// shots.js drives it straight for the screenshots.
+import {
+  CLEAN_ROUNDS,
+  FEEDBACK_SECONDS,
+  LIVES,
+  ROUNDS,
+  ROUND_SECONDS,
+  SCORE,
+  STREAK,
+  rankFor,
+} from './config.js';
+import { HEADLINE, shuffledBand } from './words.js';
+
+export const SCREEN_TITLE = 'title';
+export const SCREEN_PLAY = 'play';
+export const SCREEN_PAUSED = 'paused';
+export const SCREEN_OVER = 'over';
+
+export const PHASE_ASK = 'ask';
+export const PHASE_FIXED = 'fixed';
+export const PHASE_MISSED = 'missed';
+
+/** The band each round draws its word from; round 10 is the headline. */
+function bandFor(round) {
+  return round < 3 ? 0 : round < 6 ? 1 : 2;
+}
+
+export function createShift(random) {
+  const shift = {
+    screen: SCREEN_TITLE,
+    roundIndex: 0,
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    lives: LIVES,
+    rounds: [],
+    stats: { moves: 0, correct: 0, fixed: 0, cleanSpotted: 0, timeouts: 0 },
+    feedback: '',
+    feedbackTimer: 0,
+    lastPoints: 0,
+    lastMultiplier: 1,
+    cursor: 0,
+    cursorVisible: false,
+    lastClicked: -1,
+    won: false,
+  };
+
+  /** Deal the ten rounds: three clean traps among the first nine, headline last. */
+  function plan() {
+    const bands = [shuffledBand(random, 0), shuffledBand(random, 1), shuffledBand(random, 2)];
+    const taken = [0, 0, 0];
+    const cleanAt = new Set();
+    while (cleanAt.size < CLEAN_ROUNDS) cleanAt.add(Math.floor(random() * (ROUNDS - 1)));
+    shift.rounds = [];
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const entry = round === ROUNDS - 1 ? HEADLINE : bands[bandFor(round)][taken[bandFor(round)]];
+      if (round !== ROUNDS - 1) taken[bandFor(round)] += 1;
+      shift.rounds.push({
+        entry,
+        clean: cleanAt.has(round),
+        timeMax: ROUND_SECONDS[round],
+        timeLeft: ROUND_SECONDS[round],
+        phase: PHASE_ASK,
+      });
+    }
+  }
+
+  function current() {
+    return shift.rounds[shift.roundIndex];
+  }
+
+  function multiplierFor(streak) {
+    return streak >= STREAK.tripleAt ? 3 : streak >= STREAK.doubleAt ? 2 : 1;
+  }
+
+  /** A correct move: score it, count the streak, show the feedback. */
+  function scoreFix(kind) {
+    const round = current();
+    shift.streak += 1;
+    shift.bestStreak = Math.max(shift.bestStreak, shift.streak);
+    const mult = multiplierFor(shift.streak);
+    const speed = Math.round(SCORE.timeBonus * Math.max(0, round.timeLeft / round.timeMax));
+    const points = (SCORE.base + speed) * mult;
+    shift.score += points;
+    shift.lastPoints = points;
+    shift.lastMultiplier = mult;
+    shift.stats.correct += 1;
+    if (kind === 'clean') shift.stats.cleanSpotted += 1;
+    else shift.stats.fixed += 1;
+    round.phase = PHASE_FIXED;
+    shift.feedback = kind === 'clean'
+      ? `CLEAN — WELL SPOTTED! +${points}`
+      : `FIXED! +${points}`;
+    if (mult > 1) shift.feedback += `  ·  STREAK x${mult}`;
+    shift.feedbackTimer = FEEDBACK_SECONDS;
+  }
+
+  /** A wrong move: a misprint slips into the edition. */
+  function misprint(reason, timeout) {
+    const round = current();
+    shift.lives -= 1;
+    shift.streak = 0;
+    if (timeout) shift.stats.timeouts += 1;
+    round.phase = PHASE_MISSED;
+    shift.feedback = reason;
+    shift.feedbackTimer = FEEDBACK_SECONDS;
+  }
+
+  function finish() {
+    shift.screen = SCREEN_OVER;
+    shift.won = shift.lives > 0;
+  }
+
+  function advance() {
+    if (shift.lives <= 0 || shift.roundIndex + 1 >= ROUNDS) {
+      finish();
+      return;
+    }
+    shift.roundIndex += 1;
+    shift.cursor = 0;
+    shift.cursorVisible = false;
+  }
+
+  return {
+    state: shift,
+
+    /** A fresh shift from the same seed: title screen, nothing scored yet. */
+    reset() {
+      plan();
+      shift.screen = SCREEN_TITLE;
+      shift.roundIndex = 0;
+      shift.score = 0;
+      shift.streak = 0;
+      shift.bestStreak = 0;
+      shift.lives = LIVES;
+      shift.stats = { moves: 0, correct: 0, fixed: 0, cleanSpotted: 0, timeouts: 0 };
+      shift.feedback = '';
+      shift.feedbackTimer = 0;
+      shift.lastPoints = 0;
+      shift.lastMultiplier = 1;
+      shift.cursor = 0;
+      shift.cursorVisible = false;
+      shift.lastClicked = -1;
+      shift.won = false;
+    },
+
+    start() {
+      shift.screen = SCREEN_PLAY;
+      shift.roundIndex = 0;
+    },
+
+    current,
+    isAsking() {
+      return shift.screen === SCREEN_PLAY && current().phase === PHASE_ASK;
+    },
+
+    /** The word as it stands on the line: the typo, the clean word on a trap round,
+        or the fixed word after a move. */
+    displayWord() {
+      const round = current();
+      if (round.clean) return round.entry.w;
+      return round.phase === PHASE_ASK ? round.entry.t : round.entry.w;
+    },
+
+    /** Indices to ring in green (the fix) or red (the missed typo). */
+    markedIndices() {
+      const round = current();
+      if (round.phase === PHASE_ASK) return { green: [], red: [] };
+      if (round.clean) {
+        return round.phase === PHASE_FIXED
+          ? { green: [], red: [] }
+          : { green: [], red: [shift.lastClicked] };
+      }
+      return round.phase === PHASE_FIXED
+        ? { green: round.entry.i, red: [] }
+        : { green: [], red: round.entry.i };
+    },
+
+    clickTile(index) {
+      if (!this.isAsking()) return;
+      const round = current();
+      shift.stats.moves += 1;
+      shift.lastClicked = index;
+      if (round.clean) {
+        misprint('MISPRINT! That word was clean — nothing to fix.');
+        return;
+      }
+      if (round.entry.i.includes(index)) scoreFix('typo');
+      else misprint(`MISPRINT! The word was ${round.entry.w}.`);
+    },
+
+    stampClean() {
+      if (!this.isAsking()) return;
+      const round = current();
+      shift.stats.moves += 1;
+      if (round.clean) scoreFix('clean');
+      else misprint(`MISPRINT! There WAS a typo in ${round.entry.t}.`);
+    },
+
+    /** Hurry past the feedback: a click or Space between words. */
+    skipFeedback() {
+      if (shift.screen === SCREEN_PLAY && current().phase !== PHASE_ASK) advance();
+    },
+
+    update(dt) {
+      if (shift.screen !== SCREEN_PLAY) return;
+      const round = current();
+      if (round.phase === PHASE_ASK) {
+        round.timeLeft -= dt;
+        if (round.timeLeft <= 0) {
+          round.timeLeft = 0;
+          shift.stats.moves += 1;
+          const shown = round.clean ? round.entry.w : round.entry.t;
+          misprint(`TOO SLOW! The presses rolled with ${shown} in it.`, true);
+        }
+      } else {
+        shift.feedbackTimer -= dt;
+        if (shift.feedbackTimer <= 0) advance();
+      }
+    },
+
+    /** For the staged screenshots: freeze the press clock where it is. */
+    setTimeLeft(seconds) {
+      current().timeLeft = seconds;
+    },
+
+    /** For the staged screenshots: play the correct move on this round. */
+    playCorrect() {
+      const round = current();
+      if (round.clean) this.stampClean();
+      else this.clickTile(round.entry.i[0]);
+    },
+
+    /** The shift report for the end screen. */
+    report() {
+      const total = shift.stats.moves;
+      return {
+        score: shift.score,
+        rank: rankFor(shift.score),
+        won: shift.won,
+        fixed: shift.stats.fixed,
+        cleanSpotted: shift.stats.cleanSpotted,
+        bestStreak: shift.bestStreak,
+        livesLeft: shift.lives,
+        accuracy: total === 0 ? 0 : Math.round((100 * shift.stats.correct) / total),
+      };
+    },
+  };
+}
