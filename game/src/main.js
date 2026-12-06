@@ -1,6 +1,7 @@
 // Boot and the one loop: input is read every frame, the shift advances in real
 // time, and the renderer paints what is there. The game moves between four
-// screens: title, play, paused and game over.
+// screens: title, play, paused and game over. Fifteen words across three
+// editions, four kinds of error, three desk tools — and the headline last.
 //
 // ?seed=N fixes the dealt words. ?shot=play|title|trap|end (with &seed=N) stages
 // that scene instead of running the loop, paints it twice and sets
@@ -10,9 +11,12 @@ import { createRandom } from './random.js';
 import { createShift, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './shift.js';
 import {
   ACTION_CLEAN,
+  ACTION_COFFEE,
   ACTION_CONFIRM,
   ACTION_LEFT,
+  ACTION_MAGNIFIER,
   ACTION_PAUSE,
+  ACTION_REDPEN,
   ACTION_RIGHT,
   createInput,
 } from './input.js';
@@ -78,7 +82,7 @@ function runGame() {
   function startShift() {
     shift.reset();
     shift.start();
-    announce(`Playing. ${shift.state.lives} plates. Word 1 of 10.`);
+    announce(`Playing. ${shift.state.lives} plates. Word 1 of 15.`);
   }
 
   function endShift() {
@@ -90,6 +94,13 @@ function runGame() {
     announce(report.won
       ? `The edition is out. Score ${report.score}. Best ${best}.`
       : `The edition is recalled. Score ${report.score}. Best ${best}.`);
+  }
+
+  function useTool(name) {
+    if (!shift.isAsking()) return;
+    if (name === 'magnifier') shift.useMagnifier();
+    else if (name === 'coffee') shift.useCoffee();
+    else if (name === 'redpen') shift.useRedpen();
   }
 
   function handleActions() {
@@ -128,6 +139,9 @@ function runGame() {
       moveCursor(1);
     }
     if (actions & ACTION_CLEAN) shift.stampClean();
+    if (actions & ACTION_MAGNIFIER) useTool('magnifier');
+    if (actions & ACTION_COFFEE) useTool('coffee');
+    if (actions & ACTION_REDPEN) useTool('redpen');
     if (actions & ACTION_CONFIRM) {
       if (shift.isAsking()) shift.clickTile(state.cursor);
       else shift.skipFeedback();
@@ -140,6 +154,7 @@ function runGame() {
     // "click anywhere" fallback on the next frame and skip the feedback.
     const tile = input.takeTile();
     const stamped = input.takeStamp();
+    const tool = input.takeTool();
     const clicked = input.takeClick();
     if (tile >= 0) {
       if (state.screen === SCREEN_PLAY) {
@@ -150,6 +165,10 @@ function runGame() {
     }
     if (stamped) {
       if (state.screen === SCREEN_PLAY) shift.stampClean();
+      return;
+    }
+    if (tool) {
+      if (state.screen === SCREEN_PLAY) useTool(tool);
       return;
     }
     if (!clicked) return;

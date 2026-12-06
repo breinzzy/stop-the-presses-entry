@@ -12,6 +12,17 @@ function el(tag, className, text) {
   return node;
 }
 
+/** A mini error example: the word with its wrong letters in red, plus its label. */
+function miniExample(word, wrong, label) {
+  const box = el('div', 'mini-example');
+  const letters = el('div', 'mini-word');
+  [...word].forEach((letter, index) => {
+    letters.append(el('span', wrong.includes(index) ? 'mini-wrong' : 'mini-letter', letter));
+  });
+  box.append(letters, el('div', 'mini-label', label));
+  return box;
+}
+
 export function createRenderer(stage) {
   stage.innerHTML = '';
 
@@ -19,31 +30,34 @@ export function createRenderer(stage) {
   masthead.append(
     el('span', 'mast-left', 'THE DAILY WORD'),
     el('span', 'mast-centre', 'STOP THE PRESSES!'),
-    el('span', 'mast-right', 'NIGHT EDITION'),
+    el('span', 'mast-right', 'SECOND EDITION'),
   );
 
   // ---- title screen ----
   const title = el('section', 'screen screen-title');
   const titleHead = el('h1', 'game-title', 'STOP THE PRESSES!');
   const titleSub = el('p', 'game-sub',
-    'The proofreader\u2019s shift at The Daily Word \u2014 ten words stand between you and the morning edition.');
+    'The proofreader\u2019s shift at The Daily Word \u2014 fifteen words, three editions, one morning paper.');
   const how = el('div', 'how');
   const step1 = el('div', 'how-step');
-  step1.append(el('div', 'how-num', '1'), el('h2', null, 'ONE LETTER IS WRONG'),
-    el('div', 'how-example'),
-    el('p', null, 'Click the wrong letter to fix it.'));
-  for (const letter of 'MORNIGN') {
-    const span = el('span', letter === 'G' ? 'how-wrong' : 'how-letter', letter);
-    step1.querySelector('.how-example').append(span);
-  }
+  step1.append(el('div', 'how-num', '1'), el('h2', null, 'FOUR KINDS OF ERROR'));
+  const minis = el('div', 'minis');
+  minis.append(
+    miniExample('MORNIGN', [5], 'TYPO'),
+    miniExample('RECIEVE', [3, 4], 'SWAP'),
+    miniExample('LETTTER', [3], 'EXTRA'),
+    miniExample('CAMENQ', [4, 5], 'DOUBLE'),
+  );
+  step1.append(minis);
+  step1.append(el('p', null, 'Click the wrong letters to fix them — a double error needs both.'));
   const step2 = el('div', 'how-step');
-  step2.append(el('div', 'how-num', '2'), el('h2', null, 'OR NONE AT ALL'),
-    el('div', 'how-example clean-example', 'MORNING'),
-    el('p', null, 'Some words are clean. Stamp CLEAN instead.'));
+  step2.append(el('div', 'how-num', '2'), el('h2', null, 'TOOLS ON YOUR DESK'),
+    el('div', 'how-example', '\uD83D\uDD0D \u2615 \u2712'),
+    el('p', null, 'Magnifier finds the error, coffee buys 8 seconds, red pen fixes it for half points. Some words are clean — stamp CLEAN instead.'));
   const step3 = el('div', 'how-step');
   step3.append(el('div', 'how-num', '3'), el('h2', null, 'THREE MISPRINTS'),
     el('div', 'how-example', '\u25CF \u25CF \u25CF'),
-    el('p', null, 'Three slip through and the edition is recalled. Faster fixes earn more \u2014 streaks pay double, then triple.'));
+    el('p', null, 'Three slip through and the edition is recalled. Faster fixes earn more \u2014 streaks pay double, then triple, and combos add up.'));
   how.append(step1, step2, step3);
   const titleFoot = el('p', 'title-foot');
   const titleBest = el('p', 'title-best');
@@ -54,27 +68,40 @@ export function createRenderer(stage) {
   const hud = el('div', 'hud');
   const hudWord = el('span', 'hud-word');
   const hudScore = el('span', 'hud-score');
+  const hudCombo = el('span', 'hud-combo');
   const hudStreak = el('span', 'hud-streak');
   const hudLives = el('span', 'hud-lives');
   const hudBest = el('span', 'hud-best');
-  hud.append(hudWord, hudScore, hudStreak, hudLives, hudBest);
+  hud.append(hudWord, hudScore, hudCombo, hudStreak, hudLives, hudBest);
   const clock = el('div', 'clock');
   const clockText = el('span', 'clock-text');
   const clockBar = el('div', 'clock-bar');
   const clockFill = el('div', 'clock-fill');
   clockBar.append(clockFill);
   clock.append(clockText, clockBar);
+  const tools = el('div', 'tools');
+  const toolMagnifier = el('button', 'tool', '\uD83D\uDD0D MAGNIFIER ×2');
+  toolMagnifier.setAttribute('data-tool', 'magnifier');
+  toolMagnifier.setAttribute('type', 'button');
+  const toolCoffee = el('button', 'tool', '\u2615 COFFEE ×2');
+  toolCoffee.setAttribute('data-tool', 'coffee');
+  toolCoffee.setAttribute('type', 'button');
+  const toolRedpen = el('button', 'tool', '\u2712 RED PEN ×1');
+  toolRedpen.setAttribute('data-tool', 'redpen');
+  toolRedpen.setAttribute('type', 'button');
+  tools.append(toolMagnifier, toolCoffee, toolRedpen);
+  const tag = el('p', 'tag');
   const wordRow = el('div', 'word-row');
   const hint = el('p', 'hint');
   const feedback = el('p', 'feedback');
   const bottom = el('div', 'bottom');
   const controls = el('p', 'controls',
-    'Click the wrong letter  \u00B7  \u2190 \u2192 move, Enter pick  \u00B7  C stamp CLEAN  \u00B7  P pause');
+    'Click the wrong letter  \u00B7  \u2190 \u2192 move, Enter pick  \u00B7  C stamp CLEAN  \u00B7  1/2/3 tools  \u00B7  P pause');
   const stamp = el('button', 'stamp', 'CLEAN');
   stamp.setAttribute('data-stamp', '');
   stamp.setAttribute('type', 'button');
   bottom.append(controls, stamp);
-  play.append(hud, clock, wordRow, hint, feedback, bottom);
+  play.append(hud, clock, tools, tag, wordRow, hint, feedback, bottom);
 
   // ---- paused screen ----
   const paused = el('section', 'screen screen-paused');
@@ -107,7 +134,7 @@ export function createRenderer(stage) {
     const word = shift.displayWord();
     const marks = shift.markedIndices();
     wordRow.innerHTML = '';
-    const size = Math.max(44, Math.min(76, Math.floor(880 / word.length)));
+    const size = Math.max(40, Math.min(72, Math.floor(860 / word.length)));
     wordRow.style.setProperty('--tile', `${size}px`);
     wordRow.style.setProperty('--tile-font', `${Math.round(size * 0.72)}px`);
     [...word].forEach((letter, index) => {
@@ -129,8 +156,11 @@ export function createRenderer(stage) {
   function drawPlay(shift, best) {
     const state = shift.state;
     const round = shift.current();
-    hudWord.textContent = `WORD ${state.roundIndex + 1} / ${ROUNDS}`;
+    const edition = round.entry.band === 3 ? 'HEADLINE' : ['MORNING', 'AFTERNOON', 'NIGHT'][round.entry.band];
+    hudWord.textContent = `${edition} · WORD ${state.roundIndex + 1} / ${ROUNDS}`;
     hudScore.textContent = `SCORE ${state.score}`;
+    hudCombo.textContent = state.combo >= 2 ? `COMBO x${state.combo}` : 'COMBO —';
+    hudCombo.classList.toggle('hot', state.combo >= 3);
     hudStreak.textContent = state.streak >= 2 ? `STREAK x${state.streak}` : 'STREAK —';
     hudStreak.classList.toggle('hot', state.streak >= STREAK.doubleAt);
     hudLives.textContent = `PLATES ${'\u25CF'.repeat(state.lives)}${'\u25CB'.repeat(3 - state.lives)}`;
@@ -139,7 +169,17 @@ export function createRenderer(stage) {
     clockText.textContent = `PRESSES ROLL IN ${seconds}s`;
     clockFill.style.width = `${Math.max(0, (100 * round.timeLeft) / round.timeMax)}%`;
     clockFill.classList.toggle('urgent', round.timeLeft <= 5);
-    const key = `${state.roundIndex}:${round.phase}:${shift.displayWord()}:${state.cursor}:${state.cursorVisible}`;
+    const asking = round.phase === 'ask';
+    toolMagnifier.textContent = `\uD83D\uDD0D MAGNIFIER ×${state.tools.magnifier}`;
+    toolCoffee.textContent = `\u2615 COFFEE ×${state.tools.coffee}`;
+    toolRedpen.textContent = `\u2712 RED PEN ×${state.tools.redpen}`;
+    toolMagnifier.disabled = !asking || state.tools.magnifier <= 0 || round.hintShown;
+    toolCoffee.disabled = !asking || state.tools.coffee <= 0;
+    toolRedpen.disabled = !asking || state.tools.redpen <= 0;
+    tag.textContent = shift.roundLabel();
+    const magnifier = shift.magnifierHint();
+    if (magnifier) tag.textContent += `  ·  ${magnifier}`;
+    const key = `${state.roundIndex}:${round.phase}:${shift.displayWord()}:${state.cursor}:${state.cursorVisible}:${round.found.join(',')}:${round.hintShown}`;
     if (key !== lastWordKey) {
       lastWordKey = key;
       buildTiles(shift);
@@ -147,14 +187,18 @@ export function createRenderer(stage) {
     hint.textContent = `HINT: ${round.entry.hint}`;
     if (round.phase === 'ask') {
       feedback.className = 'feedback feedback-ask';
-      feedback.textContent = round.clean
-        ? 'Is this word clean? Stamp CLEAN — or circle a letter if you see a typo.'
-        : 'One letter is wrong. Click it to fix it — or stamp CLEAN if the word is right.';
+      if (round.found.length > 0) {
+        feedback.textContent = 'ONE ERROR DOWN — ONE MORE HIDES IN THIS WORD.';
+      } else {
+        feedback.textContent = round.clean
+          ? 'Is this word clean? Stamp CLEAN — or circle a letter if you see an error.'
+          : 'Find the error and click it — or stamp CLEAN if the word is right.';
+      }
     } else {
       feedback.className = round.phase === 'fixed' ? 'feedback feedback-fixed' : 'feedback feedback-missed';
       feedback.textContent = state.feedback;
     }
-    stamp.disabled = round.phase !== 'ask';
+    stamp.disabled = !asking;
   }
 
   function drawOver(shift, best) {
@@ -164,10 +208,15 @@ export function createRenderer(stage) {
     overScore.textContent = `${report.score} POINTS`;
     overRank.textContent = `RANK: ${report.rank}`;
     overReport.innerHTML = '';
+    const editionNames = ['Morning', 'Afternoon', 'Night'];
     const rows = [
-      ['Words fixed', `${report.fixed} / ${ROUNDS}`],
+      ['Words fixed', `${report.fixed} / ${report.errorRounds}`],
       ['Clean words spotted', `${report.cleanSpotted} / 3`],
+      ['Double errors found', `${report.doubles}`],
       ['Best streak', `x${report.bestStreak}`],
+      ['Best combo', `x${report.bestCombo}`],
+      ['Tools used', `${report.toolsUsed} / 5`],
+      ...editionNames.map((name, index) => [`${name} edition fixed`, `${report.fixedByEdition[index]} / 5`]),
       ['Accuracy', `${report.accuracy}%`],
       ['Plates left', `${'\u25CF'.repeat(report.livesLeft)}${'\u25CB'.repeat(3 - report.livesLeft)}`],
     ];

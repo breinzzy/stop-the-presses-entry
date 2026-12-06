@@ -14,7 +14,8 @@ function playRounds(shift, rounds) {
 
 /**
  * Set `shift` to the named scene and return the screen to draw over it.
- * play: three rounds fixed, the fourth just fixed with the clock half run down.
+ * play: five rounds in, a double-error round just fixed with a tool spent and
+ * the clock half run down — the cover shows the twist, the tools and the combo.
  * title: the title screen, nothing played. trap: a clean round just stamped.
  * end: the whole shift played clean, the report on screen.
  */
@@ -25,23 +26,27 @@ export function stageShot(name, shift) {
   }
   shift.start();
   if (name === 'play') {
-    // At least three rounds in, and on a typo round, so the cover shows the
-    // twist: a wrong letter just fixed, ringed in green.
+    // At least five rounds in, and on a double-error round, so the cover shows
+    // the twist: two wrong letters just fixed, both ringed in green.
     let played = 0;
-    while ((played < 3 || shift.current().clean) && shift.state.roundIndex < ROUNDS - 1) {
+    while (played < 13) {
+      const round = shift.current();
+      if (played >= 5 && !round.clean && round.entry.type === 'double') break;
       shift.playCorrect();
       shift.skipFeedback();
       played += 1;
     }
+    shift.useCoffee();
+    shift.useMagnifier();
     shift.playCorrect();
     shift.setTimeLeft(shift.current().timeMax * 0.55);
     return { screen: SCREEN_PLAY };
   }
   if (name === 'trap') {
     // Play until a clean round comes up, then stamp it. The three clean rounds
-    // always sit among the first nine, so this stops well before the headline.
+    // always sit among the first fourteen, so this stops well before the headline.
     let guard = 0;
-    while (!shift.current().clean && guard < 9) {
+    while (!shift.current().clean && guard < 14) {
       shift.playCorrect();
       shift.skipFeedback();
       guard += 1;
@@ -51,6 +56,6 @@ export function stageShot(name, shift) {
     return { screen: SCREEN_PLAY };
   }
   // end: a perfect shift, every word fixed, every clean word stamped.
-  playRounds(shift, 10);
+  playRounds(shift, ROUNDS);
   return { screen: SCREEN_OVER };
 }
